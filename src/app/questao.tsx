@@ -3,13 +3,17 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Cores } from '../constants/cores';
 import { questoesExemplo } from '../dados/questoesExemplo';
+import { useProgresso } from '../estado/ProgressoContexto';
+import { calcularXpQuestao } from '../regras/xp';
 
 export default function Questao() {
   const router = useRouter();
+  const { adicionarXp } = useProgresso();
   const [indice, setIndice] = useState(0);
   const [marcada, setMarcada] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const [confirmada, setConfirmada] = useState(false);
   const [mostrarTodas, setMostrarTodas] = useState(false);
+  const [xpGanho, setXpGanho] = useState(0);
 
   const questao = questoesExemplo[indice];
   if (!questao) return null;
@@ -21,6 +25,9 @@ export default function Questao() {
       Alert.alert('Escolha uma alternativa', 'Marque uma alternativa antes de confirmar.');
       return;
     }
+    const xp = calcularXpQuestao(questao.dificuldade, marcada === questao.gabarito);
+    setXpGanho(xp);
+    if (xp > 0) adicionarXp(xp);
     setConfirmada(true);
   }
 
@@ -34,6 +41,7 @@ export default function Questao() {
     setMarcada(null);
     setConfirmada(false);
     setMostrarTodas(false);
+    setXpGanho(0);
   }
 
   function desistir() {
@@ -109,7 +117,7 @@ export default function Questao() {
             <Text style={styles.veredito}>{acertou ? 'Certo!' : 'Errado.'}</Text>
             <Text style={styles.porque}>
               {acertou
-                ? 'Você marcou a alternativa correta.'
+                ? `Você marcou a alternativa correta. +${xpGanho} XP`
                 : `A alternativa correta é a ${questao.gabarito}.`}
             </Text>
 

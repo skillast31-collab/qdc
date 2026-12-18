@@ -3,21 +3,23 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { BotaoGrande } from '../components/BotaoGrande';
 import { CartaoMeta } from '../components/CartaoMeta';
 import { Cores } from '../constants/cores';
+import { useProgresso } from '../estado/ProgressoContexto';
 
 export default function Inicio() {
   const router = useRouter();
+  const { xpHoje, streak, metaDiaria, contadorQuestoes } = useProgresso();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.conteudo}>
       <View style={styles.topo}>
         <View style={styles.seloStreak}>
-          <Text style={styles.textoStreak}>🔥 0 dias</Text>
+          <Text style={styles.textoStreak}>🔥 {streak} dias</Text>
         </View>
         <Text style={styles.logo}>QDC</Text>
         <View style={styles.espacoEngrenagem} />
       </View>
 
-      <CartaoMeta xpAtual={0} xpMeta={200} />
+      <CartaoMeta xpAtual={xpHoje} xpMeta={metaDiaria} />
 
       <BotaoGrande
         titulo="COMEÇAR"
@@ -57,7 +59,9 @@ export default function Inicio() {
         <Text style={styles.textoBuscar}>🔍 Buscar questões</Text>
       </Pressable>
 
-      <Text style={styles.contador}>000177 QUESTÕES</Text>
+      <Text style={styles.contador}>
+        {String(contadorQuestoes).padStart(6, '0')} QUESTÕES
+      </Text>
       <Text style={styles.credito}>desenvolvido por Carlos das funerárias</Text>
     </ScrollView>
   );
