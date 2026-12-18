@@ -1,9 +1,12 @@
+import { useRouter } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BotaoGrande } from '../components/BotaoGrande';
 import { CartaoMeta } from '../components/CartaoMeta';
 import { Cores } from '../constants/cores';
 
 export default function Inicio() {
+  const router = useRouter();
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.conteudo}>
       <View style={styles.topo}>
@@ -21,7 +24,7 @@ export default function Inicio() {
         subtitulo="Escolha teu concurso uma vez"
         cor={Cores.laranja}
         corBorda={Cores.bordaBotaoClaro}
-        onPress={() => Alert.alert('Em construção', 'A tela de treino entra na Fase 3.')}
+        onPress={() => router.push('/questao')}
       />
 
       <BotaoGrande
