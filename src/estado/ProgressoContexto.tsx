@@ -11,13 +11,14 @@ type Progresso = {
   combo: number;
   metaBatidaHoje: boolean;
   nivelAtual: string;
+  acertosPorMateria: Record<string, number>;
 };
 
 type ProgressoContextoValor = Progresso & {
   carregado: boolean;
   adicionarXp: (xp: number) => void;
   definirMeta: (meta: number) => void;
-  registrarAcerto: (xp: number) => void;
+  registrarAcerto: (xp: number, materia?: string) => void;
   registrarErro: () => void;
   limparNivelUpPendente: () => void;
   nivelUpPendente: boolean;
@@ -32,6 +33,7 @@ const ProgressoInicial: Progresso = {
   combo: 0,
   metaBatidaHoje: false,
   nivelAtual: 'Iniciante',
+  acertosPorMateria: {},
 };
 
 const CHAVE = 'qdc-progresso';
@@ -79,7 +81,7 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
     setProgresso((atual) => ({ ...atual, metaDiaria: meta }));
   }
 
-  function registrarAcerto(xp: number) {
+  function registrarAcerto(xp: number, materia?: string) {
     setProgresso((atual) => {
       const novoXpHoje = atual.xpHoje + xp;
       const novoXpTotal = atual.xpTotal + xp;
@@ -92,6 +94,11 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
         setNivelUpPendente(true);
       }
 
+      const acertosPorMateria = { ...atual.acertosPorMateria };
+      if (materia) {
+        acertosPorMateria[materia] = (acertosPorMateria[materia] ?? 0) + 1;
+      }
+
       return {
         ...atual,
         xpHoje: novoXpHoje,
@@ -100,6 +107,7 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
         metaBatidaHoje: atual.metaBatidaHoje || bateuMetaAgora,
         streak: bateuMetaAgora ? atual.streak + 1 : atual.streak,
         nivelAtual: nivelDepois.nome,
+        acertosPorMateria,
       };
     });
   }

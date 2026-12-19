@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Cores } from '../constants/cores';
 import { conceitosExemplo } from '../dados/conceitosExemplo';
 import { useProgresso } from '../estado/ProgressoContexto';
+import { progressoNivelMateria } from '../regras/nivelMateria';
 import { calcularXpConceito } from '../regras/xpConceito';
 import { Conceito } from '../tipos/conceito';
 
@@ -35,7 +36,7 @@ function embaralhar<T>(lista: T[]): T[] {
 
 export default function Minigame() {
   const router = useRouter();
-  const { registrarAcerto, registrarErro } = useProgresso();
+  const { registrarAcerto, registrarErro, acertosPorMateria } = useProgresso();
 
   const [modo, setModo] = useState<Modo>('livre');
   const [materiaAtual, setMateriaAtual] = useState<string | null>(null);
@@ -47,17 +48,20 @@ export default function Minigame() {
   const [xpGanho, setXpGanho] = useState(0);
   const [xpGanhoTotal, setXpGanhoTotal] = useState(0);
 
-  // Tempo (contra o relógio e Frenesi)
   const [tempo, setTempo] = useState(60);
   const [rodadaAtiva, setRodadaAtiva] = useState(false);
 
-  // Sobrevivência
   const [vidas, setVidas] = useState(3);
   const [acertosSeguidos, setAcertosSeguidos] = useState(0);
 
-  // Frenesi
   const [multiplicador, setMultiplicador] = useState(1);
   const [multiplicadorMax, setMultiplicadorMax] = useState(1);
+
+  const [erradosNaRodada, setErradosNaRodada] = useState<Conceito[]>([]);
+  const [flashcard, setFlashcard] = useState<Conceito | null>(null);
+  const [flashVirado, setFlashVirado] = useState(false);
+  const [flashRespondido, setFlashRespondido] = useState(false);
+  const [contadorQuestoes, setContadorQuestoes] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -128,7 +132,23 @@ export default function Minigame() {
     setAcertosSeguidos(0);
     setMultiplicador(1);
     setMultiplicadorMax(1);
+    setErradosNaRodada([]);
+    setFlashcard(null);
+    setFlashVirado(false);
+    setFlashRespondido(false);
+    setContadorQuestoes(0);
     setRodadaAtiva(true);
+  }
+
+  function talvezAbrirFlashcard() {
+    if (modo === 'frenesi') return false;
+    if ((contadorQuestoes + 1) % 5 !== 0) return false;
+    const pool = erradosNaRodada.length > 0 ? erradosNaRodada : conceitosExemplo;
+    const escolhido = pool[Math.floor(Math.random() * pool.length)];
+    setFlashcard(escolhido);
+    setFlashVirado(false);
+    setFlashRespondido(false);
+    return true;
   }
 
   function processarResposta(letra: 'A' | 'B' | 'C' | 'D') {
@@ -139,7 +159,6 @@ export default function Minigame() {
     const xpBase = calcularXpConceito(conceito.dificuldade, acertou);
 
     if (modo === 'frenesi') {
-      // No Frenesi, tocar já responde (sem Confirmar)
       if (acertou) {
         const novoMult = Math.min(5, multiplicador + 1);
         const xpFinal = xpBase * novoMult;
@@ -148,22 +167,22 @@ export default function Minigame() {
         setXpGanho(xpFinal);
         setXpGanhoTotal((v) => v + xpFinal);
         setAcertos((v) => v + 1);
-        registrarAcerto(xpFinal);
+        registrarAcerto(xpFinal, conceito.materia);
         setTempo((t) => Math.min(45, t + 2));
       } else {
         setMultiplicador(1);
         setXpGanho(0);
         registrarErro();
+        setErradosNaRodada((v) => [...v, conceito]);
       }
       setMarcada(letra);
-      // Avança direto para a próxima
+      setContadorQuestoes((c) => c + 1);
       setTimeout(() => {
         avancar();
       }, 250);
       return;
     }
 
-    // Outros modos: precisa Confirmar
     setMarcada(letra);
   }
 
@@ -179,7 +198,7 @@ export default function Minigame() {
 
     if (acertou) {
       setAcertos((v) => v + 1);
-      registrarAcerto(xp);
+      registrarAcerto(xp, conceito.materia);
 
       if (modo === 'relogio') {
         setTempo((t) => Math.min(90, t + 2));
@@ -193,6 +212,7 @@ export default function Minigame() {
       }
     } else {
       registrarErro();
+      setErradosNaRodada((v) => [...v, conceito]);
       if (modo === 'sobrevivencia') {
         setAcertosSeguidos(0);
         setVidas((v) => {
@@ -205,13 +225,35 @@ export default function Minigame() {
       }
     }
 
+    setContadorQuestoes((c) => c + 1);
     setConfirmada(true);
   }
 
   function avancar() {
+    const precisaFlash = talvezAbrirFlashcard();
     setMarcada(null);
     setConfirmada(false);
     setXpGanho(0);
+    if (precisaFlash) return;
+    if (indice + 1 >= fila.length) {
+      finalizarRodada('Rodada concluída');
+      return;
+    }
+    setIndice(indice + 1);
+  }
+
+  function responderFlash(sabia: boolean) {
+    if (!flashcard) return;
+    if (sabia) {
+      const xpBonus = 8;
+      setXpGanhoTotal((v) => v + xpBonus);
+      registrarAcerto(xpBonus, flashcard.materia);
+    }
+    setFlashRespondido(true);
+  }
+
+  function fecharFlashcard() {
+    setFlashcard(null);
     if (indice + 1 >= fila.length) {
       finalizarRodada('Rodada concluída');
       return;
@@ -239,14 +281,60 @@ export default function Minigame() {
             setMateriaAtual(null);
             setFila([]);
             setIndice(0);
+            setFlashcard(null);
           },
         },
       ]
     );
   }
 
+  if (flashcard) {
+    return (
+      <View style={styles.tela}>
+        <ScrollView contentContainerStyle={styles.conteudo}>
+          <Text style={styles.materiaTag}>FLASHCARD · {flashcard.materia}</Text>
+          <Text style={styles.enunciado}>{flashcard.enunciado}</Text>
+
+          {!flashVirado && (
+            <Pressable style={styles.flashBotaoVirar} onPress={() => setFlashVirado(true)}>
+              <Text style={styles.textoVirar}>Tocar para ver a resposta</Text>
+            </Pressable>
+          )}
+
+          {flashVirado && (
+            <View style={styles.flashResposta}>
+              <Text style={styles.flashRespostaTitulo}>Resposta</Text>
+              <Text style={styles.flashRespostaTexto}>
+                {flashcard.alternativas.find((a) => a.letra === flashcard.gabarito)?.texto}
+              </Text>
+            </View>
+          )}
+
+          {flashVirado && !flashRespondido && (
+            <View style={styles.linhaBotoes}>
+              <Pressable style={styles.botaoFlashNao} onPress={() => responderFlash(false)}>
+                <Text style={styles.textoFlashNao}>Não sabia</Text>
+              </Pressable>
+              <Pressable style={styles.botaoFlashSim} onPress={() => responderFlash(true)}>
+                <Text style={styles.textoFlashSim}>Sabia</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {flashRespondido && (
+            <Pressable style={styles.botaoContinuar} onPress={fecharFlashcard}>
+              <Text style={styles.textoContinuar}>Continuar</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
   if (materiaAtual && conceito) {
     const acertou = marcada === conceito.gabarito;
+    const acertosDaMateria = acertosPorMateria[conceito.materia] ?? 0;
+    const progressoMat = progressoNivelMateria(acertosDaMateria);
 
     return (
       <View style={styles.tela}>
@@ -269,6 +357,27 @@ export default function Minigame() {
               <Text style={styles.contador}>
                 {indice + 1} / {fila.length}
               </Text>
+            </View>
+          </View>
+
+          <View style={styles.escadaArea}>
+            <Text style={styles.escadaTexto}>
+              {conceito.materia} · Nível {progressoMat.nivel}
+              {progressoMat.proximo
+                ? ` (${progressoMat.atual}/${progressoMat.proximo})`
+                : ' (máximo)'}
+            </Text>
+            <View style={styles.escadaFundo}>
+              <View
+                style={[
+                  styles.escadaPreenchida,
+                  {
+                    width: progressoMat.proximo
+                      ? `${Math.min(100, (progressoMat.atual / progressoMat.proximo) * 100)}%`
+                      : '100%',
+                  },
+                ]}
+              />
             </View>
           </View>
 
@@ -506,6 +615,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  escadaArea: {
+    marginBottom: 14,
+  },
+  escadaTexto: {
+    color: Cores.textoDiscreto,
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  escadaFundo: {
+    height: 6,
+    backgroundColor: '#1e2942',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  escadaPreenchida: {
+    height: '100%',
+    backgroundColor: Cores.roxoBorda,
+  },
   materiaTag: {
     color: Cores.roxoBorda,
     fontSize: 12,
@@ -638,5 +765,64 @@ const styles = StyleSheet.create({
     color: Cores.textoBotao,
     fontSize: 18,
     fontWeight: '900',
+  },
+  flashBotaoVirar: {
+    backgroundColor: Cores.roxo,
+    borderRadius: 16,
+    paddingVertical: 20,
+    alignItems: 'center',
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: Cores.roxoBorda,
+  },
+  textoVirar: {
+    color: Cores.textoNormal,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  flashResposta: {
+    backgroundColor: Cores.fundoCartao,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Cores.roxoBorda,
+    marginTop: 10,
+  },
+  flashRespostaTitulo: {
+    color: Cores.roxoBorda,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  flashRespostaTexto: {
+    color: Cores.textoClaro,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  botaoFlashNao: {
+    flex: 1,
+    backgroundColor: '#3a1418',
+    borderWidth: 1,
+    borderColor: '#e5484d',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  textoFlashNao: {
+    color: Cores.textoClaro,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  botaoFlashSim: {
+    flex: 1,
+    backgroundColor: Cores.verde,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  textoFlashSim: {
+    color: Cores.textoBotao,
+    fontSize: 15,
+    fontWeight: '800',
   },
 });
