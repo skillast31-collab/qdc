@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BotaoGrande } from '../components/BotaoGrande';
 import { CartaoMeta } from '../components/CartaoMeta';
 import { Cores } from '../constants/cores';
@@ -7,7 +8,25 @@ import { useProgresso } from '../estado/ProgressoContexto';
 
 export default function Inicio() {
   const router = useRouter();
-  const { xpHoje, streak, metaDiaria, contadorQuestoes, combo } = useProgresso();
+  const {
+    xpHoje,
+    streak,
+    metaDiaria,
+    contadorQuestoes,
+    combo,
+    metaBatidaHoje,
+    nivelAtual,
+    nivelUpPendente,
+    limparNivelUpPendente,
+  } = useProgresso();
+
+  const [piscarMeta, setPiscarMeta] = useState(true);
+
+  useEffect(() => {
+    if (!metaBatidaHoje) return;
+    const timer = setInterval(() => setPiscarMeta((v) => !v), 1000);
+    return () => clearInterval(timer);
+  }, [metaBatidaHoje]);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.conteudo}>
@@ -21,9 +40,15 @@ export default function Inicio() {
 
       <CartaoMeta xpAtual={xpHoje} xpMeta={metaDiaria} />
 
+      {metaBatidaHoje && (
+        <Text style={[styles.metaBatida, { opacity: piscarMeta ? 1 : 0 }]}>META BATIDA</Text>
+      )}
+
       {combo > 0 && (
         <Text style={styles.combo}>Combo atual: {combo}</Text>
       )}
+
+      <Text style={styles.nivel}>Nível: {nivelAtual}</Text>
 
       <BotaoGrande
         titulo="COMEÇAR"
@@ -67,6 +92,18 @@ export default function Inicio() {
         {String(contadorQuestoes).padStart(6, '0')} QUESTÕES
       </Text>
       <Text style={styles.credito}>desenvolvido por Carlos das funerárias</Text>
+
+      <Modal visible={nivelUpPendente} transparent animationType="fade">
+        <View style={styles.modalFundo}>
+          <View style={styles.modalCaixa}>
+            <Text style={styles.modalTitulo}>NOVO NÍVEL</Text>
+            <Text style={styles.modalNivel}>{nivelAtual}</Text>
+            <Pressable style={styles.modalBotao} onPress={limparNivelUpPendente}>
+              <Text style={styles.modalBotaoTexto}>Continuar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -107,10 +144,24 @@ const styles = StyleSheet.create({
   espacoEngrenagem: {
     width: 60,
   },
+  metaBatida: {
+    textAlign: 'center',
+    color: Cores.verde,
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginBottom: 10,
+  },
   combo: {
     color: Cores.laranjaSuave,
     fontSize: 14,
     fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  nivel: {
+    color: Cores.textoDiscreto,
+    fontSize: 13,
     textAlign: 'center',
     marginBottom: 12,
   },
@@ -151,5 +202,43 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: Cores.textoCredito,
     fontSize: 12,
+  },
+  modalFundo: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCaixa: {
+    backgroundColor: Cores.fundoCartao,
+    borderRadius: 20,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Cores.laranja,
+  },
+  modalTitulo: {
+    color: Cores.laranjaSuave,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 2,
+    marginBottom: 10,
+  },
+  modalNivel: {
+    color: Cores.textoNormal,
+    fontSize: 32,
+    fontWeight: '900',
+    marginBottom: 24,
+  },
+  modalBotao: {
+    backgroundColor: Cores.laranja,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+  },
+  modalBotaoTexto: {
+    color: Cores.textoBotao,
+    fontSize: 16,
+    fontWeight: '800',
   },
 });

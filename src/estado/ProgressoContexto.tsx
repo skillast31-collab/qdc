@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { nivelPorXp } from '../regras/niveis';
 
 type Progresso = {
   xpHoje: number;
@@ -9,6 +10,7 @@ type Progresso = {
   contadorQuestoes: number;
   combo: number;
   metaBatidaHoje: boolean;
+  nivelAtual: string;
 };
 
 type ProgressoContextoValor = Progresso & {
@@ -17,6 +19,8 @@ type ProgressoContextoValor = Progresso & {
   definirMeta: (meta: number) => void;
   registrarAcerto: (xp: number) => void;
   registrarErro: () => void;
+  limparNivelUpPendente: () => void;
+  nivelUpPendente: boolean;
 };
 
 const ProgressoInicial: Progresso = {
@@ -27,6 +31,7 @@ const ProgressoInicial: Progresso = {
   contadorQuestoes: 177,
   combo: 0,
   metaBatidaHoje: false,
+  nivelAtual: 'Iniciante',
 };
 
 const CHAVE = 'qdc-progresso';
@@ -36,6 +41,7 @@ const Contexto = createContext<ProgressoContextoValor | null>(null);
 export function ProgressoProvider({ children }: { children: ReactNode }) {
   const [progresso, setProgresso] = useState<Progresso>(ProgressoInicial);
   const [carregado, setCarregado] = useState(false);
+  const [nivelUpPendente, setNivelUpPendente] = useState(false);
 
   useEffect(() => {
     async function carregar() {
@@ -76,14 +82,24 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
   function registrarAcerto(xp: number) {
     setProgresso((atual) => {
       const novoXpHoje = atual.xpHoje + xp;
+      const novoXpTotal = atual.xpTotal + xp;
       const bateuMetaAgora = !atual.metaBatidaHoje && novoXpHoje >= atual.metaDiaria;
+      const nivelAntes = nivelPorXp(atual.xpTotal);
+      const nivelDepois = nivelPorXp(novoXpTotal);
+      const subiuNivel = nivelAntes.nome !== nivelDepois.nome;
+
+      if (subiuNivel) {
+        setNivelUpPendente(true);
+      }
+
       return {
         ...atual,
         xpHoje: novoXpHoje,
-        xpTotal: atual.xpTotal + xp,
+        xpTotal: novoXpTotal,
         combo: atual.combo + 1,
         metaBatidaHoje: atual.metaBatidaHoje || bateuMetaAgora,
         streak: bateuMetaAgora ? atual.streak + 1 : atual.streak,
+        nivelAtual: nivelDepois.nome,
       };
     });
   }
@@ -95,9 +111,22 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
     }));
   }
 
+  function limparNivelUpPendente() {
+    setNivelUpPendente(false);
+  }
+
   return (
     <Contexto.Provider
-      value={{ ...progresso, carregado, adicionarXp, definirMeta, registrarAcerto, registrarErro }}
+      value={{
+        ...progresso,
+        carregado,
+        adicionarXp,
+        definirMeta,
+        registrarAcerto,
+        registrarErro,
+        nivelUpPendente,
+        limparNivelUpPendente,
+      }}
     >
       {children}
     </Contexto.Provider>
