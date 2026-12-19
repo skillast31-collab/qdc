@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BotaoGrande } from '../components/BotaoGrande';
 import { CartaoMeta } from '../components/CartaoMeta';
@@ -20,14 +19,6 @@ export default function Inicio() {
     limparNivelUpPendente,
   } = useProgresso();
 
-  const [piscarMeta, setPiscarMeta] = useState(true);
-
-  useEffect(() => {
-    if (!metaBatidaHoje) return;
-    const timer = setInterval(() => setPiscarMeta((v) => !v), 1000);
-    return () => clearInterval(timer);
-  }, [metaBatidaHoje]);
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.conteudo}>
       <View style={styles.topo}>
@@ -38,17 +29,13 @@ export default function Inicio() {
         <View style={styles.espacoEngrenagem} />
       </View>
 
-      <CartaoMeta xpAtual={xpHoje} xpMeta={metaDiaria} />
-
-      {metaBatidaHoje && (
-        <Text style={[styles.metaBatida, { opacity: piscarMeta ? 1 : 0 }]}>META BATIDA</Text>
-      )}
-
-      {combo > 0 && (
-        <Text style={styles.combo}>Combo atual: {combo}</Text>
-      )}
-
-      <Text style={styles.nivel}>Nível: {nivelAtual}</Text>
+      <CartaoMeta
+        xpAtual={xpHoje}
+        xpMeta={metaDiaria}
+        combo={combo}
+        nivel={nivelAtual}
+        metaBatida={metaBatidaHoje}
+      />
 
       <BotaoGrande
         titulo="COMEÇAR"
@@ -143,27 +130,6 @@ const styles = StyleSheet.create({
   },
   espacoEngrenagem: {
     width: 60,
-  },
-  metaBatida: {
-    textAlign: 'center',
-    color: Cores.verde,
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 2,
-    marginBottom: 10,
-  },
-  combo: {
-    color: Cores.laranjaSuave,
-    fontSize: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  nivel: {
-    color: Cores.textoDiscreto,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 12,
   },
   montarTrilha: {
     alignItems: 'center',

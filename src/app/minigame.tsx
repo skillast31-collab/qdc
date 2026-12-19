@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AlternativaCard } from '../components/AlternativaCard';
+import { FeedbackBox } from '../components/FeedbackBox';
 import { Cores } from '../constants/cores';
 import { conceitosExemplo } from '../dados/conceitosExemplo';
 import { useProgresso } from '../estado/ProgressoContexto';
@@ -72,26 +74,25 @@ export default function Minigame() {
     if (!rodadaAtiva) return;
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
-      setTempo((t) => {
-        if (t <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          finalizarRodada(modo === 'frenesi' ? 'Frenesi encerrado' : 'Tempo esgotado');
-          return 0;
-        }
-        return t - 1;
-      });
+      setTempo((t) => (t > 0 ? t - 1 : 0));
     }, 1000);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [modo, rodadaAtiva]);
 
+  useEffect(() => {
+    if (!rodadaAtiva) return;
+    if ((modo === 'relogio' || modo === 'frenesi') && tempo <= 0) {
+      finalizarRodada(modo === 'frenesi' ? 'Frenesi encerrado' : 'Tempo esgotado');
+    }
+  }, [tempo, modo, rodadaAtiva]);
+
   function finalizarRodada(motivo: string) {
+    if (!rodadaAtiva) return;
     setRodadaAtiva(false);
     const extra =
-      modo === 'frenesi'
-        ? ` Multiplicador máximo: x${multiplicadorMax}.`
-        : '';
+      modo === 'frenesi' ? ` Multiplicador máximo: x${multiplicadorMax}.` : '';
     Alert.alert(
       motivo,
       `Acertos: ${acertos} de ${fila.length}. XP ganho: ${xpGanhoTotal}.${extra}`,
@@ -390,20 +391,16 @@ export default function Minigame() {
             const erradaMarcada = confirmada && selecionada && alt.letra !== conceito.gabarito;
 
             return (
-              <Pressable
+              <AlternativaCard
                 key={alt.letra}
-                disabled={confirmada}
+                letra={alt.letra}
+                texto={alt.texto}
+                selecionada={selecionada}
+                confirmada={confirmada}
+                correta={correta}
+                erradaMarcada={erradaMarcada}
                 onPress={() => processarResposta(alt.letra)}
-                style={[
-                  styles.alternativa,
-                  selecionada && !confirmada && styles.alternativaMarcada,
-                  correta && styles.alternativaCorreta,
-                  erradaMarcada && styles.alternativaErrada,
-                ]}
-              >
-                <Text style={styles.letra}>{alt.letra}</Text>
-                <Text style={styles.textoAlternativa}>{alt.texto}</Text>
-              </Pressable>
+              />
             );
           })}
 
@@ -416,26 +413,13 @@ export default function Minigame() {
           )}
 
           {modo !== 'frenesi' && confirmada && (
-            <View style={[styles.feedback, acertou ? styles.feedbackCerto : styles.feedbackErrado]}>
-              <Text style={styles.veredito}>{acertou ? 'Certo!' : 'Errado.'}</Text>
-              <Text style={styles.porque}>
-                {acertou
-                  ? `+${xpGanho} XP`
-                  : `A alternativa correta é a ${conceito.gabarito}.`}
-              </Text>
-
-              {conceito.alternativas.map((alt) => (
-                <View key={alt.letra} style={styles.itemExplicacao}>
-                  <Text style={styles.itemTitulo}>
-                    {alt.letra}
-                    {alt.letra === conceito.gabarito ? ' · Correta' : ''}
-                    {marcada === alt.letra ? ' · Você marcou' : ''}
-                  </Text>
-                  <Text style={styles.itemTexto}>{alt.texto}</Text>
-                  <Text style={styles.itemExplicacaoTexto}>{alt.explicacao}</Text>
-                </View>
-              ))}
-            </View>
+            <FeedbackBox
+              acertou={acertou}
+              xpGanho={xpGanho}
+              gabarito={conceito.gabarito}
+              marcada={marcada}
+              alternativas={conceito.alternativas}
+            />
           )}
         </ScrollView>
 
@@ -646,42 +630,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 18,
   },
-  alternativa: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: Cores.fundoCartao,
-    borderWidth: 1,
-    borderColor: Cores.borda,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-  },
-  alternativaMarcada: {
-    borderColor: Cores.roxoBorda,
-    backgroundColor: '#2a2448',
-    borderWidth: 2,
-  },
-  alternativaCorreta: {
-    borderColor: Cores.verde,
-    backgroundColor: '#10331f',
-  },
-  alternativaErrada: {
-    borderColor: '#e5484d',
-    backgroundColor: '#3a1418',
-  },
-  letra: {
-    color: Cores.roxoBorda,
-    fontSize: 16,
-    fontWeight: '800',
-    marginRight: 10,
-    marginTop: 1,
-  },
-  textoAlternativa: {
-    flex: 1,
-    color: Cores.textoClaro,
-    fontSize: 15,
-    lineHeight: 22,
-  },
   linhaBotoes: {
     flexDirection: 'row',
     gap: 10,
@@ -698,54 +646,6 @@ const styles = StyleSheet.create({
     color: Cores.textoBotao,
     fontSize: 16,
     fontWeight: '800',
-  },
-  feedback: {
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 8,
-    borderWidth: 1,
-  },
-  feedbackCerto: {
-    backgroundColor: '#0f2d1b',
-    borderColor: Cores.verde,
-  },
-  feedbackErrado: {
-    backgroundColor: '#301317',
-    borderColor: '#e5484d',
-  },
-  veredito: {
-    color: Cores.textoNormal,
-    fontSize: 22,
-    fontWeight: '900',
-    marginBottom: 6,
-  },
-  porque: {
-    color: Cores.textoClaro,
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 10,
-  },
-  itemExplicacao: {
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#24314b',
-    paddingTop: 10,
-  },
-  itemTitulo: {
-    color: Cores.textoNormal,
-    fontSize: 14,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  itemTexto: {
-    color: Cores.textoClaro,
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  itemExplicacaoTexto: {
-    color: Cores.textoSecundario,
-    fontSize: 13,
-    lineHeight: 19,
   },
   rodape: {
     position: 'absolute',
