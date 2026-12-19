@@ -63,7 +63,7 @@ export default function Inicio() {
         subtitulo="Conceitos rápidos"
         cor={Cores.roxo}
         corBorda={Cores.roxoBorda}
-        onPress={() => Alert.alert('Em construção', 'O minigame entra nas próximas fases.')}
+        onPress={() => router.push('/minigame')}
       />
 
       <BotaoGrande
