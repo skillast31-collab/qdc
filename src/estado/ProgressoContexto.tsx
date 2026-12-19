@@ -7,12 +7,16 @@ type Progresso = {
   streak: number;
   metaDiaria: number;
   contadorQuestoes: number;
+  combo: number;
+  metaBatidaHoje: boolean;
 };
 
 type ProgressoContextoValor = Progresso & {
   carregado: boolean;
   adicionarXp: (xp: number) => void;
   definirMeta: (meta: number) => void;
+  registrarAcerto: (xp: number) => void;
+  registrarErro: () => void;
 };
 
 const ProgressoInicial: Progresso = {
@@ -21,6 +25,8 @@ const ProgressoInicial: Progresso = {
   streak: 0,
   metaDiaria: 200,
   contadorQuestoes: 177,
+  combo: 0,
+  metaBatidaHoje: false,
 };
 
 const CHAVE = 'qdc-progresso';
@@ -39,7 +45,7 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
           const dados = JSON.parse(salvo) as Partial<Progresso>;
           setProgresso({ ...ProgressoInicial, ...dados });
         }
-      } catch (erro) {
+      } catch (erro: unknown) {
         console.log('Erro ao carregar progresso:', erro);
       } finally {
         setCarregado(true);
@@ -50,7 +56,7 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!carregado) return;
-    AsyncStorage.setItem(CHAVE, JSON.stringify(progresso)).catch((erro) =>
+    AsyncStorage.setItem(CHAVE, JSON.stringify(progresso)).catch((erro: unknown) =>
       console.log('Erro ao salvar progresso:', erro)
     );
   }, [progresso, carregado]);
@@ -67,8 +73,32 @@ export function ProgressoProvider({ children }: { children: ReactNode }) {
     setProgresso((atual) => ({ ...atual, metaDiaria: meta }));
   }
 
+  function registrarAcerto(xp: number) {
+    setProgresso((atual) => {
+      const novoXpHoje = atual.xpHoje + xp;
+      const bateuMetaAgora = !atual.metaBatidaHoje && novoXpHoje >= atual.metaDiaria;
+      return {
+        ...atual,
+        xpHoje: novoXpHoje,
+        xpTotal: atual.xpTotal + xp,
+        combo: atual.combo + 1,
+        metaBatidaHoje: atual.metaBatidaHoje || bateuMetaAgora,
+        streak: bateuMetaAgora ? atual.streak + 1 : atual.streak,
+      };
+    });
+  }
+
+  function registrarErro() {
+    setProgresso((atual) => ({
+      ...atual,
+      combo: 0,
+    }));
+  }
+
   return (
-    <Contexto.Provider value={{ ...progresso, carregado, adicionarXp, definirMeta }}>
+    <Contexto.Provider
+      value={{ ...progresso, carregado, adicionarXp, definirMeta, registrarAcerto, registrarErro }}
+    >
       {children}
     </Contexto.Provider>
   );

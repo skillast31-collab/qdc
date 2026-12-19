@@ -8,7 +8,7 @@ import { calcularXpQuestao } from '../regras/xp';
 
 export default function Questao() {
   const router = useRouter();
-  const { adicionarXp } = useProgresso();
+  const { registrarAcerto, registrarErro } = useProgresso();
   const [indice, setIndice] = useState(0);
   const [marcada, setMarcada] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const [confirmada, setConfirmada] = useState(false);
@@ -25,9 +25,14 @@ export default function Questao() {
       Alert.alert('Escolha uma alternativa', 'Marque uma alternativa antes de confirmar.');
       return;
     }
-    const xp = calcularXpQuestao(questao.dificuldade, marcada === questao.gabarito);
+    const acertouAgora = marcada === questao.gabarito;
+    const xp = calcularXpQuestao(questao.dificuldade, acertouAgora);
     setXpGanho(xp);
-    if (xp > 0) adicionarXp(xp);
+    if (acertouAgora) {
+      registrarAcerto(xp);
+    } else {
+      registrarErro();
+    }
     setConfirmada(true);
   }
 

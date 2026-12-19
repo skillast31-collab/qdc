@@ -7,7 +7,7 @@ import { useProgresso } from '../estado/ProgressoContexto';
 
 export default function Inicio() {
   const router = useRouter();
-  const { xpHoje, streak, metaDiaria, contadorQuestoes } = useProgresso();
+  const { xpHoje, streak, metaDiaria, contadorQuestoes, combo } = useProgresso();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.conteudo}>
@@ -20,6 +20,10 @@ export default function Inicio() {
       </View>
 
       <CartaoMeta xpAtual={xpHoje} xpMeta={metaDiaria} />
+
+      {combo > 0 && (
+        <Text style={styles.combo}>Combo atual: {combo}</Text>
+      )}
 
       <BotaoGrande
         titulo="COMEÇAR"
@@ -102,6 +106,13 @@ const styles = StyleSheet.create({
   },
   espacoEngrenagem: {
     width: 60,
+  },
+  combo: {
+    color: Cores.laranjaSuave,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 12,
   },
   montarTrilha: {
     alignItems: 'center',
