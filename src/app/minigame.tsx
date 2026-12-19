@@ -22,7 +22,7 @@ const MATERIAS = [
   'Misturar tudo',
 ];
 
-type Modo = 'livre' | 'relogio' | 'sobrevivencia';
+type Modo = 'livre' | 'relogio' | 'sobrevivencia' | 'frenesi';
 
 function embaralhar<T>(lista: T[]): T[] {
   const copia = [...lista];
@@ -47,7 +47,7 @@ export default function Minigame() {
   const [xpGanho, setXpGanho] = useState(0);
   const [xpGanhoTotal, setXpGanhoTotal] = useState(0);
 
-  // Tempo (contra o relógio)
+  // Tempo (contra o relógio e Frenesi)
   const [tempo, setTempo] = useState(60);
   const [rodadaAtiva, setRodadaAtiva] = useState(false);
 
@@ -55,18 +55,23 @@ export default function Minigame() {
   const [vidas, setVidas] = useState(3);
   const [acertosSeguidos, setAcertosSeguidos] = useState(0);
 
+  // Frenesi
+  const [multiplicador, setMultiplicador] = useState(1);
+  const [multiplicadorMax, setMultiplicadorMax] = useState(1);
+
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const conceito = fila[indice];
 
   useEffect(() => {
-    if (modo !== 'relogio' || !rodadaAtiva) return;
+    if (modo !== 'relogio' && modo !== 'frenesi') return;
+    if (!rodadaAtiva) return;
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setTempo((t) => {
         if (t <= 1) {
           if (timerRef.current) clearInterval(timerRef.current);
-          finalizarRodada('Tempo esgotado');
+          finalizarRodada(modo === 'frenesi' ? 'Frenesi encerrado' : 'Tempo esgotado');
           return 0;
         }
         return t - 1;
@@ -79,9 +84,13 @@ export default function Minigame() {
 
   function finalizarRodada(motivo: string) {
     setRodadaAtiva(false);
+    const extra =
+      modo === 'frenesi'
+        ? ` Multiplicador máximo: x${multiplicadorMax}.`
+        : '';
     Alert.alert(
       motivo,
-      `Acertos: ${acertos} de ${fila.length}. XP ganho: ${xpGanhoTotal}.`,
+      `Acertos: ${acertos} de ${fila.length}. XP ganho: ${xpGanhoTotal}.${extra}`,
       [
         {
           text: 'OK',
@@ -114,10 +123,48 @@ export default function Minigame() {
     setAcertos(0);
     setXpGanho(0);
     setXpGanhoTotal(0);
-    setTempo(60);
+    setTempo(modo === 'frenesi' ? 30 : 60);
     setVidas(3);
     setAcertosSeguidos(0);
+    setMultiplicador(1);
+    setMultiplicadorMax(1);
     setRodadaAtiva(true);
+  }
+
+  function processarResposta(letra: 'A' | 'B' | 'C' | 'D') {
+    if (!conceito) return;
+    if (confirmada) return;
+
+    const acertou = letra === conceito.gabarito;
+    const xpBase = calcularXpConceito(conceito.dificuldade, acertou);
+
+    if (modo === 'frenesi') {
+      // No Frenesi, tocar já responde (sem Confirmar)
+      if (acertou) {
+        const novoMult = Math.min(5, multiplicador + 1);
+        const xpFinal = xpBase * novoMult;
+        setMultiplicador(novoMult);
+        setMultiplicadorMax((m) => Math.max(m, novoMult));
+        setXpGanho(xpFinal);
+        setXpGanhoTotal((v) => v + xpFinal);
+        setAcertos((v) => v + 1);
+        registrarAcerto(xpFinal);
+        setTempo((t) => Math.min(45, t + 2));
+      } else {
+        setMultiplicador(1);
+        setXpGanho(0);
+        registrarErro();
+      }
+      setMarcada(letra);
+      // Avança direto para a próxima
+      setTimeout(() => {
+        avancar();
+      }, 250);
+      return;
+    }
+
+    // Outros modos: precisa Confirmar
+    setMarcada(letra);
   }
 
   function confirmar() {
@@ -161,18 +208,20 @@ export default function Minigame() {
     setConfirmada(true);
   }
 
-  function continuar() {
-    if (modo === 'sobrevivencia' && vidas <= 0) {
-      return;
-    }
+  function avancar() {
+    setMarcada(null);
+    setConfirmada(false);
+    setXpGanho(0);
     if (indice + 1 >= fila.length) {
       finalizarRodada('Rodada concluída');
       return;
     }
     setIndice(indice + 1);
-    setMarcada(null);
-    setConfirmada(false);
-    setXpGanho(0);
+  }
+
+  function continuar() {
+    if (modo === 'sobrevivencia' && vidas <= 0) return;
+    avancar();
   }
 
   function desistir() {
@@ -207,8 +256,12 @@ export default function Minigame() {
               <Text style={styles.textoDesistir}>Desistir</Text>
             </Pressable>
             <View style={styles.placarTopo}>
-              {modo === 'relogio' && (
-                <Text style={styles.placar}>⏱ {tempo}s</Text>
+              {modo === 'relogio' && <Text style={styles.placar}>⏱ {tempo}s</Text>}
+              {modo === 'frenesi' && (
+                <>
+                  <Text style={styles.placar}>⏱ {tempo}s</Text>
+                  <Text style={styles.placar}>x{multiplicador}</Text>
+                </>
               )}
               {modo === 'sobrevivencia' && (
                 <Text style={styles.placar}>{'❤️'.repeat(Math.max(0, vidas))}</Text>
@@ -231,7 +284,7 @@ export default function Minigame() {
               <Pressable
                 key={alt.letra}
                 disabled={confirmada}
-                onPress={() => setMarcada(alt.letra)}
+                onPress={() => processarResposta(alt.letra)}
                 style={[
                   styles.alternativa,
                   selecionada && !confirmada && styles.alternativaMarcada,
@@ -245,7 +298,7 @@ export default function Minigame() {
             );
           })}
 
-          {!confirmada && (
+          {modo !== 'frenesi' && !confirmada && (
             <View style={styles.linhaBotoes}>
               <Pressable style={styles.botaoConfirmar} onPress={confirmar}>
                 <Text style={styles.textoConfirmar}>Confirmar</Text>
@@ -253,7 +306,7 @@ export default function Minigame() {
             </View>
           )}
 
-          {confirmada && (
+          {modo !== 'frenesi' && confirmada && (
             <View style={[styles.feedback, acertou ? styles.feedbackCerto : styles.feedbackErrado]}>
               <Text style={styles.veredito}>{acertou ? 'Certo!' : 'Errado.'}</Text>
               <Text style={styles.porque}>
@@ -277,7 +330,7 @@ export default function Minigame() {
           )}
         </ScrollView>
 
-        {confirmada && (
+        {modo !== 'frenesi' && confirmada && (
           <View style={styles.rodape}>
             <Pressable style={styles.botaoContinuar} onPress={continuar}>
               <Text style={styles.textoContinuar}>Continuar</Text>
@@ -299,14 +352,20 @@ export default function Minigame() {
 
       <Text style={styles.secao}>Modo</Text>
       <View style={styles.modos}>
-        {(['livre', 'relogio', 'sobrevivencia'] as Modo[]).map((m) => (
+        {(['livre', 'relogio', 'sobrevivencia', 'frenesi'] as Modo[]).map((m) => (
           <Pressable
             key={m}
             onPress={() => setModo(m)}
             style={[styles.modoBotao, modo === m && styles.modoBotaoAtivo]}
           >
             <Text style={[styles.modoTexto, modo === m && styles.modoTextoAtivo]}>
-              {m === 'livre' ? 'Livre' : m === 'relogio' ? 'Contra o relógio' : 'Sobrevivência'}
+              {m === 'livre'
+                ? 'Livre'
+                : m === 'relogio'
+                ? 'Relógio'
+                : m === 'sobrevivencia'
+                ? 'Sobreviv.'
+                : 'Frenesi'}
             </Text>
           </Pressable>
         ))}
@@ -389,7 +448,7 @@ const styles = StyleSheet.create({
   },
   modoTexto: {
     color: Cores.textoDiscreto,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     textAlign: 'center',
   },
