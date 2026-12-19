@@ -2,6 +2,7 @@ export type Conceito = {
   id: string;
   materia: string;
   sublocal?: string;
+  dificuldade: 'facil' | 'media' | 'dificil';
   enunciado: string;
   alternativas: {
     letra: 'A' | 'B' | 'C' | 'D';

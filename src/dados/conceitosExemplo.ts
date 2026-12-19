@@ -4,6 +4,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c1',
     materia: 'Língua Portuguesa',
+    dificuldade: 'media',
     enunciado: 'Qual é o uso correto da crase?',
     alternativas: [
       { letra: 'A', texto: 'Vou à escola.', explicacao: 'Correta. "à" = preposição a + artigo a.' },
@@ -16,6 +17,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c2',
     materia: 'Matemática',
+    dificuldade: 'facil',
     enunciado: 'Quanto é 20% de 150?',
     alternativas: [
       { letra: 'A', texto: '20', explicacao: 'Errada.' },
@@ -28,6 +30,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c3',
     materia: 'Raciocínio Lógico',
+    dificuldade: 'media',
     enunciado: 'Se todo A é B e todo B é C, então:',
     alternativas: [
       { letra: 'A', texto: 'Todo A é C.', explicacao: 'Correta. Transitividade.' },
@@ -40,6 +43,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c4',
     materia: 'Informática',
+    dificuldade: 'facil',
     enunciado: 'Qual atalho abre o Gerenciador de Tarefas diretamente no Windows?',
     alternativas: [
       { letra: 'A', texto: 'Ctrl + Alt + Del', explicacao: 'Errada. Abre tela de segurança.' },
@@ -52,6 +56,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c5',
     materia: 'Ciências',
+    dificuldade: 'facil',
     enunciado: 'Qual é a unidade de medida de força no SI?',
     alternativas: [
       { letra: 'A', texto: 'Joule', explicacao: 'Errada. É energia.' },
@@ -65,6 +70,7 @@ export const conceitosExemplo: Conceito[] = [
     id: 'c6',
     materia: 'História',
     sublocal: 'Mato Grosso › Cuiabá',
+    dificuldade: 'media',
     enunciado: 'Quem fundou Cuiabá em 1719?',
     alternativas: [
       { letra: 'A', texto: 'Pascoal Moreira Cabral', explicacao: 'Correta.' },
@@ -78,6 +84,7 @@ export const conceitosExemplo: Conceito[] = [
     id: 'c7',
     materia: 'Geografia',
     sublocal: 'Mato Grosso › Cuiabá',
+    dificuldade: 'media',
     enunciado: 'Qual bioma predomina no norte de Mato Grosso?',
     alternativas: [
       { letra: 'A', texto: 'Amazônia', explicacao: 'Correta.' },
@@ -90,6 +97,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c8',
     materia: 'Direito Administrativo',
+    dificuldade: 'media',
     enunciado: 'Qual princípio exige que a Administração aja conforme a lei?',
     alternativas: [
       { letra: 'A', texto: 'Moralidade', explicacao: 'Errada.' },
@@ -102,6 +110,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c9',
     materia: 'Direito Constitucional',
+    dificuldade: 'dificil',
     enunciado: 'Os direitos fundamentais são absolutos?',
     alternativas: [
       { letra: 'A', texto: 'Sim, nunca podem ser limitados.', explicacao: 'Errada.' },
@@ -115,6 +124,7 @@ export const conceitosExemplo: Conceito[] = [
     id: 'c10',
     materia: 'Legislação',
     sublocal: 'Mato Grosso › Cuiabá',
+    dificuldade: 'media',
     enunciado: 'Qual é a lei orgânica do município de Cuiabá?',
     alternativas: [
       { letra: 'A', texto: 'Constituição Federal', explicacao: 'Errada.' },
@@ -127,6 +137,7 @@ export const conceitosExemplo: Conceito[] = [
   {
     id: 'c11',
     materia: 'Inglês',
+    dificuldade: 'facil',
     enunciado: 'O que significa "actually"?',
     alternativas: [
       { letra: 'A', texto: 'Atualmente', explicacao: 'Errada. É falso cognato.' },
