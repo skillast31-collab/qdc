@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Cores } from '../constants/cores';
 import { conceitosExemplo } from '../dados/conceitosExemplo';
@@ -22,6 +22,8 @@ const MATERIAS = [
   'Misturar tudo',
 ];
 
+type Modo = 'livre' | 'relogio' | 'sobrevivencia';
+
 function embaralhar<T>(lista: T[]): T[] {
   const copia = [...lista];
   for (let i = copia.length - 1; i > 0; i--) {
@@ -35,6 +37,7 @@ export default function Minigame() {
   const router = useRouter();
   const { registrarAcerto, registrarErro } = useProgresso();
 
+  const [modo, setModo] = useState<Modo>('livre');
   const [materiaAtual, setMateriaAtual] = useState<string | null>(null);
   const [fila, setFila] = useState<Conceito[]>([]);
   const [indice, setIndice] = useState(0);
@@ -44,7 +47,53 @@ export default function Minigame() {
   const [xpGanho, setXpGanho] = useState(0);
   const [xpGanhoTotal, setXpGanhoTotal] = useState(0);
 
+  // Tempo (contra o relógio)
+  const [tempo, setTempo] = useState(60);
+  const [rodadaAtiva, setRodadaAtiva] = useState(false);
+
+  // Sobrevivência
+  const [vidas, setVidas] = useState(3);
+  const [acertosSeguidos, setAcertosSeguidos] = useState(0);
+
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const conceito = fila[indice];
+
+  useEffect(() => {
+    if (modo !== 'relogio' || !rodadaAtiva) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTempo((t) => {
+        if (t <= 1) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          finalizarRodada('Tempo esgotado');
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [modo, rodadaAtiva]);
+
+  function finalizarRodada(motivo: string) {
+    setRodadaAtiva(false);
+    Alert.alert(
+      motivo,
+      `Acertos: ${acertos} de ${fila.length}. XP ganho: ${xpGanhoTotal}.`,
+      [
+        {
+          text: 'OK',
+          onPress: () => {
+            setMateriaAtual(null);
+            setFila([]);
+            setIndice(0);
+          },
+        },
+      ]
+    );
+  }
 
   function abrirMateria(materia: string) {
     const pool =
@@ -65,6 +114,10 @@ export default function Minigame() {
     setAcertos(0);
     setXpGanho(0);
     setXpGanhoTotal(0);
+    setTempo(60);
+    setVidas(3);
+    setAcertosSeguidos(0);
+    setRodadaAtiva(true);
   }
 
   function confirmar() {
@@ -76,22 +129,44 @@ export default function Minigame() {
     const xp = calcularXpConceito(conceito.dificuldade, acertou);
     setXpGanho(xp);
     setXpGanhoTotal((v) => v + xp);
+
     if (acertou) {
       setAcertos((v) => v + 1);
       registrarAcerto(xp);
+
+      if (modo === 'relogio') {
+        setTempo((t) => Math.min(90, t + 2));
+      }
+      if (modo === 'sobrevivencia') {
+        const novosSeguidos = acertosSeguidos + 1;
+        setAcertosSeguidos(novosSeguidos);
+        if (novosSeguidos % 8 === 0) {
+          setVidas((v) => Math.min(5, v + 1));
+        }
+      }
     } else {
       registrarErro();
+      if (modo === 'sobrevivencia') {
+        setAcertosSeguidos(0);
+        setVidas((v) => {
+          const novas = v - 1;
+          if (novas <= 0) {
+            setTimeout(() => finalizarRodada('GAME OVER'), 200);
+          }
+          return novas;
+        });
+      }
     }
+
     setConfirmada(true);
   }
 
   function continuar() {
+    if (modo === 'sobrevivencia' && vidas <= 0) {
+      return;
+    }
     if (indice + 1 >= fila.length) {
-      Alert.alert(
-        'Rodada concluída',
-        `Acertos: ${acertos} de ${fila.length}. XP ganho: ${xpGanhoTotal}.`,
-        [{ text: 'OK', onPress: () => setMateriaAtual(null) }]
-      );
+      finalizarRodada('Rodada concluída');
       return;
     }
     setIndice(indice + 1);
@@ -110,6 +185,8 @@ export default function Minigame() {
           text: 'Desistir',
           style: 'destructive',
           onPress: () => {
+            if (timerRef.current) clearInterval(timerRef.current);
+            setRodadaAtiva(false);
             setMateriaAtual(null);
             setFila([]);
             setIndice(0);
@@ -129,9 +206,17 @@ export default function Minigame() {
             <Pressable onPress={desistir} style={styles.desistir}>
               <Text style={styles.textoDesistir}>Desistir</Text>
             </Pressable>
-            <Text style={styles.contador}>
-              {indice + 1} / {fila.length}
-            </Text>
+            <View style={styles.placarTopo}>
+              {modo === 'relogio' && (
+                <Text style={styles.placar}>⏱ {tempo}s</Text>
+              )}
+              {modo === 'sobrevivencia' && (
+                <Text style={styles.placar}>{'❤️'.repeat(Math.max(0, vidas))}</Text>
+              )}
+              <Text style={styles.contador}>
+                {indice + 1} / {fila.length}
+              </Text>
+            </View>
           </View>
 
           <Text style={styles.materiaTag}>{materiaAtual}</Text>
@@ -212,6 +297,22 @@ export default function Minigame() {
       <Text style={styles.titulo}>MINIGAME</Text>
       <Text style={styles.subtitulo}>Conceitos rápidos</Text>
 
+      <Text style={styles.secao}>Modo</Text>
+      <View style={styles.modos}>
+        {(['livre', 'relogio', 'sobrevivencia'] as Modo[]).map((m) => (
+          <Pressable
+            key={m}
+            onPress={() => setModo(m)}
+            style={[styles.modoBotao, modo === m && styles.modoBotaoAtivo]}
+          >
+            <Text style={[styles.modoTexto, modo === m && styles.modoTextoAtivo]}>
+              {m === 'livre' ? 'Livre' : m === 'relogio' ? 'Contra o relógio' : 'Sobrevivência'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={styles.secao}>Matéria</Text>
       <View style={styles.grade}>
         {MATERIAS.map((materia) => (
           <Pressable
@@ -261,6 +362,40 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 20,
   },
+  secao: {
+    color: Cores.textoDiscreto,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  modos: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  modoBotao: {
+    flex: 1,
+    backgroundColor: Cores.fundoCartao,
+    borderWidth: 1,
+    borderColor: Cores.borda,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  modoBotaoAtivo: {
+    backgroundColor: Cores.roxo,
+    borderColor: Cores.roxoBorda,
+  },
+  modoTexto: {
+    color: Cores.textoDiscreto,
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  modoTextoAtivo: {
+    color: Cores.textoNormal,
+  },
   grade: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -296,6 +431,16 @@ const styles = StyleSheet.create({
     color: Cores.textoSecundario,
     fontSize: 14,
     fontWeight: '600',
+  },
+  placarTopo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  placar: {
+    color: Cores.laranjaSuave,
+    fontSize: 15,
+    fontWeight: '800',
   },
   contador: {
     color: Cores.textoDiscreto,
